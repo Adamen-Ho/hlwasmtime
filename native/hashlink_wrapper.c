@@ -10,6 +10,72 @@
 #include <errno.h>
 #include <string.h>
 
+#define _CONFIG _ABSTRACT(wasm_config_t)
+#define _ENGINE _ABSTRACT(wasm_engine_t)
+#define _STORE _ABSTRACT(wasm_store_t)
+#define _CONTEXT _ABSTRACT(wasmtime_context_t)
+
+HL_PRIM wasm_config_t *HL_NAME(config_new)()
+{
+    return wasm_config_new();
+}
+
+DEFINE_PRIM(_CONFIG, config_new, _NO_ARG);
+
+HL_PRIM void HL_NAME(config_delete)(wasm_config_t *config)
+{
+    if (config)
+    {
+        wasm_config_delete(config);
+    }
+}
+
+DEFINE_PRIM(_VOID, config_delete, _CONFIG);
+
+HL_PRIM wasm_engine_t *HL_NAME(engine_init)(wasm_config_t *config)
+{
+    if (config == NULL)
+        return wasm_engine_new();
+    return wasm_engine_new_with_config(config);
+}
+
+DEFINE_PRIM(_ENGINE, engine_init, _CONFIG);
+
+HL_PRIM void HL_NAME(engine_uninit)(wasm_engine_t *engine)
+{
+    wasm_engine_delete(engine);
+}
+
+DEFINE_PRIM(_VOID, engine_uninit, _ENGINE);
+
+HL_PRIM void HL_NAME(set_config_opt_level)(wasm_config_t *config, int level)
+{
+    wasmtime_config_cranelift_opt_level_set(config, (wasmtime_opt_level_t)level);
+}
+
+DEFINE_PRIM(_VOID, set_config_opt_level, _CONFIG _I32);
+
+HL_PRIM void HL_NAME(set_comp_strat)(wasm_config_t *config, int level)
+{
+    wasmtime_config_strategy_set(config, (wasmtime_strategy_t)level);
+}
+
+DEFINE_PRIM(_VOID, set_comp_strat, _CONFIG _I32);
+
+HL_PRIM void HL_NAME(set_regalloc_alg)(wasm_config_t *config, int level)
+{
+    wasmtime_config_cranelift_regalloc_algorithm_set(config, (wasmtime_regalloc_algorithm_t)level);
+}
+
+DEFINE_PRIM(_VOID, set_regalloc_alg, _CONFIG _I32);
+
+HL_PRIM wasmtime_store_t *HL_NAME(create_wasm_store)(wasm_engine_t *engine)
+{
+    wasmtime_store_new(engine, NULL, NULL);
+}
+
+DEFINE_PRIM(_STORE, create_wasm_store, _ENGINE);
+
 static void exit_with_error(const char *message, wasmtime_error_t *error, wasm_trap_t *trap);
 
 static wasm_trap_t *something_callback(void *env, wasmtime_caller_t *caller, const wasmtime_val_t *args, size_t nargs, wasmtime_val_t *results, size_t nresults)
