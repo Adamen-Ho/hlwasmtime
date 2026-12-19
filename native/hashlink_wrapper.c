@@ -1,0 +1,144 @@
+#define HL_NAME(n) wasmtime_##n
+
+#include <hl.h>
+#include <wasmtime/include/wasmtime.h>
+#include <wasmtime/include/wasm.h>
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static void exit_with_error(const char *message, wasmtime_error_t *error, wasm_trap_t *trap);
+
+static wasm_trap_t *something_callback(void *env, wasmtime_caller_t *caller, const wasmtime_val_t *args, size_t nargs, wasmtime_val_t *results, size_t nresults)
+{
+    (void)env;
+    (void)caller;
+    (void)args;
+    (void)nargs;
+    (void)results;
+    (void)nresults;
+    return NULL;
+}
+
+// there are gonna be a lot of comments here cause i don't really know what i'm doing
+
+// code adapated from wasmtime example C usage.
+//  https://docs.wasmtime.dev/examples-hello-world.html
+//  accessed 12-18-2026
+
+int test_wat_script(const char *filepath)
+{
+    // the compilation context. .wat files are compiled by this engine.
+    wasm_engine_t *engine = wasm_engine_new();
+    assert(engine != NULL);
+
+    // the place in memory where compiled wasm modules will live.
+    wasmtime_store_t *store = wasmtime_store_new(engine, NULL, NULL);
+    assert(store != NULL);
+
+    // no clue what this does
+    wasmtime_context_t *context = wasmtime_store_context(store);
+
+    FILE *file = fopen(filepath, "r");
+    assert(file != NULL);
+    fseek(file, 0L, SEEK_END); //?????
+    size_t file_size = ftell(file);
+    fseek(file, 0L, SEEK_SET); //????
+
+    // i THINK this is the file turned into bytes. idk.
+    wasm_byte_vec_t wat;
+
+    // prepare the file to have data streamed into it?
+    wasm_byte_vec_new_uninitialized(&wat, file_size);
+
+    // stream data into the file probably
+    if (fread(wat.data, file_size, 1, file) != 1)
+    {
+        printf("[WASMTIME WARNING] Error loading .wat script at %s", filepath);
+        return 1;
+    }
+    fclose(file);
+
+    // this is where the .wat will live after it is parsed into .wasm.
+    wasm_byte_vec_t wasm;
+    wasmtime_error_t *error = wasmtime_wat2wasm(wat.data, wat.size, &wasm);
+    if (error != NULL)
+    {
+        exit_with_error("Failed to parse wat", error, NULL);
+    }
+
+    // we dont need to load the bytes of this file in memory anymore.
+    wasm_byte_vec_delete(&wat);
+
+    printf("Compiling module at %s", filepath);
+    wasmtime_module_t *module = NULL;
+    error = wasmtime_module_new(engine, (uint8_t *)wasm.data, wasm.size, &module);
+    wasm_byte_vec_delete(&wasm);
+    if (error != NULL)
+    {
+        exit_with_error("Failed to compile module", error, NULL);
+    }
+
+    wasm_functype_t *something_ty = wasm_functype_new_0_0();
+    wasmtime_func_t func;
+    wasmtime_func_new(context, something_ty, something_callback, NULL, NULL, &func);
+    wasm_functype_delete(something_ty);
+
+    wasm_trap_t *trap = NULL;
+    wasmtime_instance_t instance;
+    wasmtime_extern_t import;
+    import.kind = WASMTIME_EXTERN_FUNC;
+    import.of.func = func;
+    error = wasmtime_instance_new(context, module, &import, 1, &instance, &trap);
+    if (error != NULL || trap != NULL)
+    {
+        exit_with_error("Failed to instantiate compiled wasm binary.", error, trap);
+    }
+
+    wasmtime_extern_t run;
+    bool ok = wasmtime_instance_export_get(context, &instance, "run", 3, &run);
+    assert(ok);
+    assert(run.kind == WASMTIME_EXTERN_FUNC);
+
+    // call da function!!!!
+    printf("Calling export...\n");
+    error = wasmtime_func_call(context, &run.of.func, NULL, 0, NULL, 0, &trap);
+    if (error != NULL || trap != NULL)
+    {
+        exit_with_error("failed to call function", error, trap);
+    }
+
+    // we did it.
+    wasmtime_module_delete(module);
+    wasmtime_store_delete(store);
+    wasm_engine_delete(engine);
+
+    return 0;
+}
+
+HL_PRIM int HL_NAME(testWatScript)(const char *filepath)
+{
+    return test_wat_script(filepath);
+}
+
+DEFINE_PRIM(_I32, testWatScript, _BYTES);
+
+static void exit_with_error(const char *message, wasmtime_error_t *error,
+                            wasm_trap_t *trap)
+{
+    fprintf(stderr, "error: %s\n", message);
+    wasm_byte_vec_t error_message;
+    if (error != NULL)
+    {
+        wasmtime_error_message(error, &error_message);
+        wasmtime_error_delete(error);
+    }
+    else
+    {
+        wasm_trap_message(trap, &error_message);
+        wasm_trap_delete(trap);
+    }
+    fprintf(stderr, "%.*s\n", (int)error_message.size, error_message.data);
+    wasm_byte_vec_delete(&error_message);
+    exit(1);
+}
