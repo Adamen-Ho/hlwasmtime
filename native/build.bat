@@ -1,0 +1,1 @@
+gcc -shared -fPIC -O3 -DWASM_API_EXTERN= -DWASI_API_EXTERN= -I %HASHLINK%/include -I ./wasmtime/include -I ./wasmtime/include/wasmtime -I ./wasmtime/include/component -I ./wasmtime/include/component/types -I ./wasmtime/include/types hashlink_wrapper.c %HASHLINK%/libhl.dll ./wasmtime/lib/wasmtime.dll -o ../bin/wasmtime.hdll

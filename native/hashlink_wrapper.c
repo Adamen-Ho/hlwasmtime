@@ -1,6 +1,7 @@
 #define HL_NAME(n) wasmtime_##n
 
 #include <hl.h>
+#undef _GUID
 #include "wasmtime/include/wasmtime.h"
 #include "wasmtime/include/wasm.h"
 #include <assert.h>
