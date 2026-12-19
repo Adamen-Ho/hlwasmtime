@@ -7,6 +7,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
+#include <string.h>
 
 static void exit_with_error(const char *message, wasmtime_error_t *error, wasm_trap_t *trap);
 
@@ -18,6 +20,7 @@ static wasm_trap_t *something_callback(void *env, wasmtime_caller_t *caller, con
     (void)nargs;
     (void)results;
     (void)nresults;
+    printf("Hello from WebAssembly!\n");
     return NULL;
 }
 
@@ -40,10 +43,12 @@ int test_wat_script(const char *filepath)
     // no clue what this does
     wasmtime_context_t *context = wasmtime_store_context(store);
 
-    FILE *file = fopen(filepath, "r");
+    printf("checking file: [%s]\n", filepath);
+
+    FILE *file = fopen(filepath, "rb");
     assert(file != NULL);
     fseek(file, 0L, SEEK_END); //?????
-    size_t file_size = ftell(file);
+    size_t file_size = (size_t)ftell(file);
     fseek(file, 0L, SEEK_SET); //????
 
     // i THINK this is the file turned into bytes. idk.
@@ -53,9 +58,14 @@ int test_wat_script(const char *filepath)
     wasm_byte_vec_new_uninitialized(&wat, file_size);
 
     // stream data into the file probably
-    if (fread(wat.data, file_size, 1, file) != 1)
+    if (file_size > 0 && fread(wat.data, 1, file_size, file) != file_size)
     {
-        printf("[WASMTIME WARNING] Error loading .wat script at %s", filepath);
+        printf("[WASMTIME WARNING] Error loading .wat script at %s\n", filepath);
+        printf("File size is: %d\n", file_size);
+        ferror(file);
+        feof(file);
+        fclose(file);
+        wasm_byte_vec_delete(&wat);
         return 1;
     }
     fclose(file);
@@ -71,7 +81,7 @@ int test_wat_script(const char *filepath)
     // we dont need to load the bytes of this file in memory anymore.
     wasm_byte_vec_delete(&wat);
 
-    printf("Compiling module at %s", filepath);
+    printf("Compiling module at %s\n", filepath);
     wasmtime_module_t *module = NULL;
     error = wasmtime_module_new(engine, (uint8_t *)wasm.data, wasm.size, &module);
     wasm_byte_vec_delete(&wasm);

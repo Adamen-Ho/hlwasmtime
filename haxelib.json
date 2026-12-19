@@ -1,0 +1,11 @@
+{
+  "name": "hlwasmtime",
+  "url": "https://github.com",
+  "license": "MIT",
+  "tags": ["hashlink", "wasm", "script"],
+  "description": "hlwasmtime is wasmtime bindings for hashlink",
+  "version": "0.0.0",
+  "classPath": "src/",
+  "releasenote": "what the fuck",
+  "contributors": ["requazar"]
+}
