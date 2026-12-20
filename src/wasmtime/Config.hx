@@ -23,16 +23,16 @@ enum abstract RegallocAlgorithm(Int) from Int to Int {
 class Config {
 	@:allow(wasmtime.Engine)
 	var handle:NativeConfig;
-	final compStrat;
-	final regAlg;
-	final optLvl;
+	final compStrat:CompileStrategy;
+	final regAlg:RegallocAlgorithm;
+	final optLvl:OptimizationLevel;
 
-	public function new(compStrat:CompileStrategy, ?regAlg:RegallocAlgorithm = BACKTRACKING, ?optLvl:OptimizationLevel = AUTO) {
+	public function new(?compStrat:CompileStrategy = AUTO, ?regAlg:RegallocAlgorithm = BACKTRACKING, ?optLvl:OptimizationLevel = NONE) {
 		this.compStrat = compStrat;
 		this.regAlg = regAlg;
 		this.optLvl = optLvl;
 		this.handle = _configNew();
-		setCompStrat(this.handle, optLvl);
+		setCompStrat(this.handle, compStrat);
 		if (compStrat == CRANELIFT) {
 			setOptLevel(this.handle, optLvl);
 			setRegallocAlg(this.handle, regAlg);
@@ -41,32 +41,32 @@ class Config {
 
 	public function delete():Void {
 		if (handle != null)
-			_configDelete(handle);
+			Config._configDelete(handle);
 		handle = null;
 	}
 
 	@:hlNative("wasmtime", "config_new")
-	function _configNew():NativeConfig {
+	static function _configNew():NativeConfig {
 		return null;
 	}
 
 	@:hlNative("wasmtime", "config_delete")
-	function _configDelete(c:NativeConfig):Void {
+	static function _configDelete(c:NativeConfig):Void {
 		return;
 	}
 
 	@:hlNative("wasmtime", "set_config_opt_level")
-	function setOptLevel(handle:NativeConfig, optLvl:OptimizationLevel) {
+	static function setOptLevel(handle:NativeConfig, optLvl:OptimizationLevel) {
 		return;
 	}
 
 	@:hlNative("wasmtime", "set_comp_strat")
-	function setCompStrat(handle:NativeConfig, compStrat:CompileStrategy) {
+	static function setCompStrat(handle:NativeConfig, compStrat:CompileStrategy) {
 		return;
 	}
 
 	@:hlNative("wasmtime", "set_regalloc_alg")
-	function setRegallocAlg(handle:NativeConfig, regAlg:RegallocAlgorithm) {
+	static function setRegallocAlg(handle:NativeConfig, regAlg:RegallocAlgorithm) {
 		return;
 	}
 }

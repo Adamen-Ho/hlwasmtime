@@ -5,7 +5,6 @@ typedef NativeEngine = hl.Abstract<"wasm_engine_t">;
 class Engine {
 	public static var instance(default, null):Engine;
 
-	@:access(Store)
 	var handle:NativeEngine;
 
 	public static function init(?config:Config) {
@@ -29,7 +28,7 @@ class Engine {
 	}
 
 	@:hlNative("wasmtime", "engine_init")
-	private static function _engineInit(?c:NativeConfig):NativeEngine {
+	private static function _engineInit(?c:hl.Abstract<"wasm_config_t">):NativeEngine {
 		return null;
 	}
 

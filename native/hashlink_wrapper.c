@@ -12,7 +12,7 @@
 
 #define _CONFIG _ABSTRACT(wasm_config_t)
 #define _ENGINE _ABSTRACT(wasm_engine_t)
-#define _STORE _ABSTRACT(wasm_store_t)
+#define _STORE _ABSTRACT(wasmtime_store_t)
 #define _CONTEXT _ABSTRACT(wasmtime_context_t)
 
 HL_PRIM wasm_config_t *HL_NAME(config_new)()
@@ -71,10 +71,24 @@ DEFINE_PRIM(_VOID, set_regalloc_alg, _CONFIG _I32);
 
 HL_PRIM wasmtime_store_t *HL_NAME(create_wasm_store)(wasm_engine_t *engine)
 {
-    wasmtime_store_new(engine, NULL, NULL);
+    return wasmtime_store_new(engine, NULL, NULL);
 }
 
 DEFINE_PRIM(_STORE, create_wasm_store, _ENGINE);
+
+HL_PRIM void HL_NAME(delete_wasm_store)(wasmtime_store_t *store)
+{
+    wasmtime_store_delete(store);
+}
+
+DEFINE_PRIM(_VOID, delete_wasm_store, _STORE);
+
+HL_PRIM wasmtime_context_t *HL_NAME(create_wasm_context)(wasmtime_store_t *store)
+{
+    return wasmtime_store_context(store);
+}
+
+DEFINE_PRIM(_CONTEXT, create_wasm_context, _STORE);
 
 static void exit_with_error(const char *message, wasmtime_error_t *error, wasm_trap_t *trap);
 
