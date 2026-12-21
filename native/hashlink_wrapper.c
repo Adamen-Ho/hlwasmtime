@@ -14,6 +14,7 @@
 #define _ENGINE _ABSTRACT(wasm_engine_t)
 #define _STORE _ABSTRACT(wasmtime_store_t)
 #define _CONTEXT _ABSTRACT(wasmtime_context_t)
+#define _WASMFUNC _ABSTRACT(wasmtime_func_t)
 
 HL_PRIM wasm_config_t *HL_NAME(config_new)()
 {
@@ -90,12 +91,59 @@ HL_PRIM wasmtime_context_t *HL_NAME(create_wasm_context)(wasmtime_store_t *store
 
 DEFINE_PRIM(_CONTEXT, create_wasm_context, _STORE);
 
-HL_PRIM void HL_NAME(context_register_functype)(wasmtime_context_t *context)
+// this tells wasm to automatically clean up the environment
+static void func_finalizer(void *env)
 {
-    wasmtime_func_t func;
+    if (env != NULL)
+    {
+        vclosure *to_closure = (vclosure *)env;
+        hl_remove_root(to_closure);
+        free(to_closure);
+    }
 }
 
-DEFINE_PRIM(_VOID, context_register_functype, _CONTEXT);
+static wasm_trap_t *hashlink_callback(void *env, wasmtime_caller_t *caller, const wasmtime_val_t *args, size_t nargs, wasmtime_val_t *results, size_t nresults)
+{
+    vclosure *to_closure = (vclosure *)env;
+    assert(to_closure != NULL);
+    switch (to_closure->t->kind)
+    {
+    case HFUN:
+        if (nargs == 0)
+        {
+            bool oh_shit_oh_fuck;
+            vdynamic *ret = hl_dyn_call_safe(to_closure, NULL, nargs, &oh_shit_oh_fuck);
+            if (oh_shit_oh_fuck)
+            {
+                hl_print_uncaught_exception(ret);
+                const char *thing = "Uncaught exception in Haxe Host.\n";
+                return wasmtime_trap_new(thing, strlen(thing));
+            }
+        }
+        else
+        {
+            const char *thing = "Arguments not implemented yet!\n";
+            return wasmtime_trap_new(thing, strlen(thing));
+        }
+        break;
+    default:
+        const char *thing = "FATAL ERORR: VCLOSURE DID NOT PROVIDE FUNCTION\n";
+        return wasmtime_trap_new(thing, strlen(thing));
+    }
+    return NULL;
+}
+
+HL_PRIM void HL_NAME(context_register_func)(wasmtime_context_t *context, vclosure *haxe_func)
+{
+    wasm_functype_t *functype = wasm_functype_new_0_0();
+    wasmtime_func_t *func = (wasmtime_func_t *)hl_gc_alloc_noptr(sizeof(wasmtime_func_t));
+    wasmtime_func_new(context, functype, hashlink_callback, haxe_func, func_finalizer, func);
+    wasm_functype_delete(functype);
+
+    return;
+}
+
+DEFINE_PRIM(_VOID, context_register_func, _CONTEXT _FUN(_VOID, _NO_ARG));
 
 static void exit_with_error(const char *message, wasmtime_error_t *error, wasm_trap_t *trap);
 
@@ -108,25 +156,6 @@ static wasm_trap_t *something_callback(void *env, wasmtime_caller_t *caller, con
     (void)results;
     (void)nresults;
     printf("Hello from WebAssembly!\n");
-    return NULL;
-}
-
-static wasm_trap_t *hashlink_callback(void *env, wasmtime_caller_t *caller, const wasmtime_val_t *args, size_t nargs, wasmtime_val_t *results, size_t nresults)
-{
-    vclosure *to_closure = (vclosure *)env;
-    assert(to_closure != NULL);
-    switch (to_closure->t->kind)
-    {
-    case HFUN:
-        printf('yo');
-        if (nargs == 0)
-            hl_dyn_call(to_closure, NULL, nargs);
-        else
-            exit_with_error("Arguments not implemented yet!\n", NULL, NULL);
-        break;
-    default:
-        exit_with_error("FATAL ERROR: VCLOSURE DID NOT PROVIDE FUNCTION \n", NULL, NULL);
-    }
     return NULL;
 }
 
