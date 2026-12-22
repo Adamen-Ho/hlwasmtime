@@ -14,6 +14,7 @@
 #define _ENGINE _ABSTRACT(wasm_engine_t)
 #define _STORE _ABSTRACT(wasmtime_store_t)
 #define _WASMFUNC _ABSTRACT(wasmtime_func_t)
+#define _LINKER _ABSTRACT(wasmtime_linker_t)
 
 HL_PRIM wasm_config_t *HL_NAME(config_new)()
 {
@@ -125,6 +126,17 @@ static wasm_trap_t *hashlink_callback(void *env, wasmtime_caller_t *caller, cons
     }
     return NULL;
 }
+
+HL_PRIM void HL_NAME(store_reg_func)(wasmtime_store_t *store, vclosure *haxe_func)
+{
+    wasm_functype_t *functype = wasm_functype_new_0_0();
+    wasmtime_func_t host_func;
+    wasmtime_func_new(wasmtime_store_context(store), functype, hashlink_callback, haxe_func, func_finalizer, &host_func);
+    hl_add_root(haxe_func);
+    wasm_functype_delete(functype);
+}
+
+DEFINE_PRIM(_VOID, store_reg_func, _STORE _BYTES);
 
 static void exit_with_error(const char *message, wasmtime_error_t *error, wasm_trap_t *trap);
 

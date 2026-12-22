@@ -10,8 +10,8 @@ class Store {
 		this.handle = _createWasmStore(engine.handle);
 	}
 
-	public function delete() {
-		_deleteWasmStore(this.handle);
+	public function registerCallback(cb:Void->Void) {
+		_registerCallback(this.handle, cb);
 	}
 
 	@:hlNative("wasmtime", "create_wasm_store")
@@ -21,6 +21,11 @@ class Store {
 
 	@:hlNative("wasmtime", "delete_wasm_store")
 	static function _deleteWasmStore(store:NativeStore):Void {
+		return;
+	}
+
+	@:hlNative("wasmtime", "store_reg_func")
+	static function _registerCallback(store:NativeStore, cb:Void->Void):Void {
 		return;
 	}
 }
