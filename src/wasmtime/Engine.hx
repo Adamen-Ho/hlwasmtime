@@ -1,5 +1,8 @@
 package wasmtime;
 
+import hl.Bytes;
+import haxe.io.Bytes as HXBytes;
+
 typedef NativeEngine = hl.Abstract<"wasm_engine_t">;
 
 class Engine {

@@ -13,7 +13,6 @@
 #define _CONFIG _ABSTRACT(wasm_config_t)
 #define _ENGINE _ABSTRACT(wasm_engine_t)
 #define _STORE _ABSTRACT(wasmtime_store_t)
-#define _CONTEXT _ABSTRACT(wasmtime_context_t)
 #define _WASMFUNC _ABSTRACT(wasmtime_func_t)
 
 HL_PRIM wasm_config_t *HL_NAME(config_new)()
@@ -84,13 +83,6 @@ HL_PRIM void HL_NAME(delete_wasm_store)(wasmtime_store_t *store)
 
 DEFINE_PRIM(_VOID, delete_wasm_store, _STORE);
 
-HL_PRIM wasmtime_context_t *HL_NAME(create_wasm_context)(wasmtime_store_t *store)
-{
-    return wasmtime_store_context(store);
-}
-
-DEFINE_PRIM(_CONTEXT, create_wasm_context, _STORE);
-
 // this tells wasm to automatically clean up the environment
 static void func_finalizer(void *env)
 {
@@ -106,6 +98,7 @@ static wasm_trap_t *hashlink_callback(void *env, wasmtime_caller_t *caller, cons
 {
     vclosure *to_closure = (vclosure *)env;
     assert(to_closure != NULL);
+    hl_add_root(to_closure);
     switch (to_closure->t->kind)
     {
     case HFUN:
@@ -132,18 +125,6 @@ static wasm_trap_t *hashlink_callback(void *env, wasmtime_caller_t *caller, cons
     }
     return NULL;
 }
-
-HL_PRIM void HL_NAME(context_register_func)(wasmtime_context_t *context, vclosure *haxe_func)
-{
-    wasm_functype_t *functype = wasm_functype_new_0_0();
-    wasmtime_func_t *func = (wasmtime_func_t *)hl_gc_alloc_noptr(sizeof(wasmtime_func_t));
-    wasmtime_func_new(context, functype, hashlink_callback, haxe_func, func_finalizer, func);
-    wasm_functype_delete(functype);
-
-    return;
-}
-
-DEFINE_PRIM(_VOID, context_register_func, _CONTEXT _FUN(_VOID, _NO_ARG));
 
 static void exit_with_error(const char *message, wasmtime_error_t *error, wasm_trap_t *trap);
 
